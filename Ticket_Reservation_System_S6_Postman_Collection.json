@@ -18,12 +18,12 @@
 	"variable": [
 		{
 			"key": "baseUrl",
-			"value": "https://TU-API-ID.execute-api.us-east-1.amazonaws.com",
+			"value": "https://b5ixuqj9ya.execute-api.us-east-1.amazonaws.com",
 			"type": "string"
 		},
 		{
 			"key": "jwtToken",
-			"value": "PEGA_AQUI_TU_JWT_DE_AZURE_AD",
+			"value": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImNKbWdVVkVvcXVSZm91T042ZDB3TCJ9.eyJpc3MiOiJodHRwczovL2tlbWF0aWFuMTQudXMuYXV0aDAuY29tLyIsInN1YiI6IkJIcG5sZk9LS1VlRXJPaU5SRWVEVFFMaDVmRVVFTlpjQGNsaWVudHMiLCJhdWQiOiJodHRwczovL3RpY2tldC1zZXJ2aWNlLWFwaSIsImlhdCI6MTc5NjA4ODM4OCwiZXhwIjoxNzk2MTc0Nzg4LCJndHkiOiJjbGllbnQtY3JlZGVudGlhbHMiLCJhenAiOiJCSHBubGZPS0tVZUVyT2lOUkVlRFRRTGg1ZkVVRU5aYyJ9.BUMrQvmHe9bW9sWnfcPYyAm3j1KeSi8Ke_ewGgKtAGrSScTy6RWjFXmqVt7MluDI4F_Gg5WDjDrVRfed-4gBpgiIxoNMPHK7UO2mS3D7LthZoD27YosTMx_azsIWBnq02usg1M8otoajk-KgYdtWTbyoIJzZUnxmVGNEN76pkMDkIM0SrNsJbUIv8Gh3VTNxdNVuW4m6_JttvUUo5G68rTQbFFRckAua4VhtYlFoQCCJ3ZXV3gnSrCR6B12Mz43qrt8X0Ycz6T3pJCul9X49UeJU7G2GvLmMf3vIB6kIBk3eUGDTInqg9WL1HFoCIr7tt27NgPZHQaJqUUVwpEoZhA",
 			"type": "string"
 		},
 		{
