@@ -14,75 +14,30 @@ public class EventStatisticsDTO {
     public EventStatisticsDTO() {
     }
 
-    public String getEventId() {
-        return eventId;
-    }
+    public String getEventId() { return eventId; }
+    public void setEventId(String eventId) { this.eventId = eventId; }
 
-    public void setEventId(String eventId) {
-        this.eventId = eventId;
-    }
+    public String getEventName() { return eventName; }
+    public void setEventName(String eventName) { this.eventName = eventName; }
 
-    public String getEventName() {
-        return eventName;
-    }
+    public long getTotalTickets() { return totalTickets; }
+    public void setTotalTickets(long totalTickets) { this.totalTickets = totalTickets; }
 
-    public void setEventName(String eventName) {
-        this.eventName = eventName;
-    }
+    public long getTotalReserved() { return totalReserved; }
+    public void setTotalReserved(long totalReserved) { this.totalReserved = totalReserved; }
 
-    public long getTotalTickets() {
-        return totalTickets;
-    }
+    public long getTotalConfirmed() { return totalConfirmed; }
+    public void setTotalConfirmed(long totalConfirmed) { this.totalConfirmed = totalConfirmed; }
 
-    public void setTotalTickets(long totalTickets) {
-        this.totalTickets = totalTickets;
-    }
+    public long getTotalCancelled() { return totalCancelled; }
+    public void setTotalCancelled(long totalCancelled) { this.totalCancelled = totalCancelled; }
 
-    public long getTotalReserved() {
-        return totalReserved;
-    }
+    public double getTotalRevenue() { return totalRevenue; }
+    public void setTotalRevenue(double totalRevenue) { this.totalRevenue = totalRevenue; }
 
-    public void setTotalReserved(long totalReserved) {
-        this.totalReserved = totalReserved;
-    }
+    public double getAverageTicketPrice() { return averageTicketPrice; }
+    public void setAverageTicketPrice(double averageTicketPrice) { this.averageTicketPrice = averageTicketPrice; }
 
-    public long getTotalConfirmed() {
-        return totalConfirmed;
-    }
-
-    public void setTotalConfirmed(long totalConfirmed) {
-        this.totalConfirmed = totalConfirmed;
-    }
-
-    public long getTotalCancelled() {
-        return totalCancelled;
-    }
-
-    public void setTotalCancelled(long totalCancelled) {
-        this.totalCancelled = totalCancelled;
-    }
-
-    public double getTotalRevenue() {
-        return totalRevenue;
-    }
-
-    public void setTotalRevenue(double totalRevenue) {
-        this.totalRevenue = totalRevenue;
-    }
-
-    public double getAverageTicketPrice() {
-        return averageTicketPrice;
-    }
-
-    public void setAverageTicketPrice(double averageTicketPrice) {
-        this.averageTicketPrice = averageTicketPrice;
-    }
-
-    public double getOccupancyPercentage() {
-        return occupancyPercentage;
-    }
-
-    public void setOccupancyPercentage(double occupancyPercentage) {
-        this.occupancyPercentage = occupancyPercentage;
-    }
+    public double getOccupancyPercentage() { return occupancyPercentage; }
+    public void setOccupancyPercentage(double occupancyPercentage) { this.occupancyPercentage = occupancyPercentage; }
 }

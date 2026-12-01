@@ -2,14 +2,12 @@
 FROM eclipse-temurin:21-jdk-alpine AS builder
 WORKDIR /workspace
 
-# Copiar archivos de Maven Wrapper y pom.xml
 COPY mvnw .
 COPY .mvn .mvn
 COPY pom.xml .
 
 RUN chmod +x ./mvnw && ./mvnw dependency:go-offline -B
 
-# Copiar codigo fuente y compilar
 COPY src src
 RUN ./mvnw clean package -DskipTests
 
@@ -17,10 +15,10 @@ RUN ./mvnw clean package -DskipTests
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
-# Crear directorio /app/efs donde se monta el volumen EFS
+# Directorio /app/efs donde se monta el volumen real de Amazon EFS
 RUN mkdir -p /app/efs && chmod 777 /app/efs
 
-COPY --from=builder /workspace/target/ticket-service-1.0.0.jar app.jar
+COPY --from=builder /workspace/target/ticket-service-2.0.0.jar app.jar
 
 ENV PORT=8080 \
     EFS_PATH=/app/efs \

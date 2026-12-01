@@ -19,71 +19,50 @@ public class EfsStorageService {
     @Value("${storage.efs.path:/app/efs}")
     private String configuredEfsPath;
 
-    @Value("${storage.efs.local-fallback:./efs_storage}")
-    private String localFallbackPath;
-
-    private Path activeEfsDirectory;
+    private Path efsDirectory;
 
     @PostConstruct
     public void init() {
+        efsDirectory = Paths.get(configuredEfsPath).toAbsolutePath().normalize();
         try {
-            Path targetPath = Paths.get(configuredEfsPath);
-            if (isPathUsable(targetPath)) {
-                activeEfsDirectory = targetPath;
-            } else {
-                // Modo local de respaldo cuando no existe /app/efs
-                activeEfsDirectory = Paths.get(localFallbackPath).toAbsolutePath().normalize();
-                Files.createDirectories(activeEfsDirectory);
+            if (!Files.exists(efsDirectory)) {
+                Files.createDirectories(efsDirectory);
             }
-
-            if (!Files.exists(activeEfsDirectory)) {
-                Files.createDirectories(activeEfsDirectory);
+            if (!Files.isWritable(efsDirectory)) {
+                throw new IllegalStateException("El directorio EFS no tiene permisos de escritura: " + efsDirectory);
             }
-            log.info("Directorio EFS listo en: {}", activeEfsDirectory.toAbsolutePath());
-        } catch (Exception e) {
-            log.error("Error al iniciar EFS: {}", e.getMessage());
-            activeEfsDirectory = Paths.get(System.getProperty("java.io.tmpdir"), "efs_storage");
-            try {
-                Files.createDirectories(activeEfsDirectory);
-            } catch (IOException ignored) {}
+            log.info("Almacenamiento EFS listo en: {}", efsDirectory);
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo inicializar el directorio EFS en " + efsDirectory, e);
         }
     }
 
-    private boolean isPathUsable(Path path) {
-        try {
-            if (!Files.exists(path)) {
-                Files.createDirectories(path);
-            }
-            return Files.isWritable(path);
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    // Guarda el archivo de ticket temporalmente en EFS
+    // Guarda el archivo de ticket temporalmente en el montaje EFS
     public String saveTicketFile(String filename, byte[] content) throws IOException {
-        Path filePath = activeEfsDirectory.resolve(filename);
+        Path filePath = efsDirectory.resolve(filename);
         Files.write(filePath, content);
-        log.info("Ticket guardado temporalmente en EFS: {}", filePath.toAbsolutePath());
+        log.info("Ticket guardado en EFS: {}", filePath.toAbsolutePath());
         return filePath.toAbsolutePath().toString();
     }
 
-    // Lee el archivo de ticket desde EFS
+    // Lee el archivo directamente desde el montaje EFS
     public byte[] readTicketFile(String filename) throws IOException {
-        Path filePath = activeEfsDirectory.resolve(filename);
+        Path filePath = efsDirectory.resolve(filename);
         if (!Files.exists(filePath)) {
-            throw new IOException("El archivo " + filename + " no existe en EFS");
+            throw new IOException("El archivo " + filename + " no existe en EFS: " + filePath);
         }
-        return Files.readAllBytes(filePath);
+        byte[] data = Files.readAllBytes(filePath);
+        log.info("Ticket leido desde EFS ({} bytes): {}", data.length, filePath.toAbsolutePath());
+        return data;
     }
 
-    // Elimina el archivo de EFS
+    // Elimina el archivo temporal de EFS
     public boolean deleteTicketFile(String filename) {
         try {
-            Path filePath = activeEfsDirectory.resolve(filename);
+            Path filePath = efsDirectory.resolve(filename);
             boolean deleted = Files.deleteIfExists(filePath);
             if (deleted) {
-                log.info("Archivo {} borrado de EFS", filename);
+                log.info("Archivo borrado de EFS: {}", filePath.toAbsolutePath());
             }
             return deleted;
         } catch (IOException e) {
@@ -93,10 +72,10 @@ public class EfsStorageService {
     }
 
     public boolean fileExists(String filename) {
-        return Files.exists(activeEfsDirectory.resolve(filename));
+        return Files.exists(efsDirectory.resolve(filename));
     }
 
     public String getEfsDirectoryPath() {
-        return activeEfsDirectory != null ? activeEfsDirectory.toAbsolutePath().toString() : configuredEfsPath;
+        return efsDirectory != null ? efsDirectory.toAbsolutePath().toString() : configuredEfsPath;
     }
 }

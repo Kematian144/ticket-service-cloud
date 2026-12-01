@@ -1,0 +1,219 @@
+{
+	"info": {
+		"_postman_id": "a9c2e410-8b2d-4c3f-9d1a-6e2b7c8d9f01",
+		"name": "CDY2204 - Semana 6: Tickets Cloud Native (API Gateway + Azure AD JWT + RDS + EFS + S3)",
+		"description": "Coleccion oficial Semana 6. Incluye prueba de rechazo 401 sin token y todos los endpoints protegidos con Bearer JWT a traves de AWS API Gateway.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"auth": {
+		"type": "bearer",
+		"bearer": [
+			{
+				"key": "token",
+				"value": "{{jwtToken}}",
+				"type": "string"
+			}
+		]
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "https://TU-API-ID.execute-api.us-east-1.amazonaws.com",
+			"type": "string"
+		},
+		{
+			"key": "jwtToken",
+			"value": "PEGA_AQUI_TU_JWT_DE_AZURE_AD",
+			"type": "string"
+		},
+		{
+			"key": "ticketId",
+			"value": "tkt-ejemplo",
+			"type": "string"
+		},
+		{
+			"key": "eventId",
+			"value": "evento123",
+			"type": "string"
+		},
+		{
+			"key": "userId",
+			"value": "usuarioX",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "0. Prueba Seguridad SIN Token (Debe dar 401)",
+			"request": {
+				"auth": {
+					"type": "noauth"
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/tickets/health",
+					"host": ["{{baseUrl}}"],
+					"path": ["api", "tickets", "health"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "1. Diagnostico de Salud y JWT",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/tickets/health",
+					"host": ["{{baseUrl}}"],
+					"path": ["api", "tickets", "health"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "2. Generar Ticket (RDS + EFS + S3)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"var jsonData = pm.response.json();",
+							"if (jsonData.ticketId) {",
+							"    pm.collectionVariables.set('ticketId', jsonData.ticketId);",
+							"}"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"eventId\": \"evento123\",\n  \"eventName\": \"Conferencia Cloud Native AWS 2026\",\n  \"userId\": \"usuarioX\",\n  \"userName\": \"Leonardo Meza\",\n  \"userEmail\": \"leonardo@duocuc.cl\",\n  \"seatNumber\": \"A-15\",\n  \"price\": 35000.0\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/api/tickets/generate",
+					"host": ["{{baseUrl}}"],
+					"path": ["api", "tickets", "generate"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "3. Descargar Ticket por ID (Desde S3)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/tickets/{{ticketId}}/download",
+					"host": ["{{baseUrl}}"],
+					"path": ["api", "tickets", "{{ticketId}}", "download"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "4. Descargar Ticket por Evento y Usuario",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/tickets/download?eventId={{eventId}}&userId={{userId}}",
+					"host": ["{{baseUrl}}"],
+					"path": ["api", "tickets", "download"],
+					"query": [
+						{ "key": "eventId", "value": "{{eventId}}" },
+						{ "key": "userId", "value": "{{userId}}" }
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "5. Subir / Resincronizar Ticket a S3",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/tickets/{{ticketId}}/upload-s3",
+					"host": ["{{baseUrl}}"],
+					"path": ["api", "tickets", "{{ticketId}}", "upload-s3"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "6. Modificar Ticket (RDS + EFS + S3)",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"userName\": \"Leonardo Meza (Modificado)\",\n  \"userEmail\": \"leonardo.nuevo@duocuc.cl\",\n  \"seatNumber\": \"VIP-01\",\n  \"price\": 50000.0,\n  \"status\": \"CONFIRMED\"\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/api/tickets/{{ticketId}}",
+					"host": ["{{baseUrl}}"],
+					"path": ["api", "tickets", "{{ticketId}}"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "7. Consultar Historial en BD con Filtros",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/tickets/history?eventId={{eventId}}",
+					"host": ["{{baseUrl}}"],
+					"path": ["api", "tickets", "history"],
+					"query": [
+						{ "key": "eventId", "value": "{{eventId}}" }
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "8. Reportar Estadisticas de Ventas y Reservas",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/tickets/statistics/{{eventId}}",
+					"host": ["{{baseUrl}}"],
+					"path": ["api", "tickets", "statistics", "{{eventId}}"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "9. Eliminar Ticket (S3 + EFS + RDS)",
+			"request": {
+				"method": "DELETE",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/tickets/{{ticketId}}",
+					"host": ["{{baseUrl}}"],
+					"path": ["api", "tickets", "{{ticketId}}"]
+				}
+			},
+			"response": []
+		}
+	]
+}

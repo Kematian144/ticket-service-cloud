@@ -10,6 +10,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -25,15 +27,15 @@ public class TicketController {
     private final EfsStorageService efsStorageService;
     private final S3StorageService s3StorageService;
 
-    public TicketController(TicketService ticketService, 
-                            EfsStorageService efsStorageService, 
+    public TicketController(TicketService ticketService,
+                            EfsStorageService efsStorageService,
                             S3StorageService s3StorageService) {
         this.ticketService = ticketService;
         this.efsStorageService = efsStorageService;
         this.s3StorageService = s3StorageService;
     }
 
-    // 1. Generar tickets: guarda en EFS y sube automatico a S3
+    // 1. Generar tickets: guarda en EFS, lee desde EFS, sube a S3 y persiste en BD
     @PostMapping("/generate")
     public ResponseEntity<TicketResponseDTO> generateTicket(@Valid @RequestBody TicketRequestDTO request) {
         TicketResponseDTO response = ticketService.generateTicket(request);
@@ -47,26 +49,26 @@ public class TicketController {
         return ResponseEntity.ok(response);
     }
 
-    // 3. Descargar ticket por ID
+    // 3. Descargar ticket por ID desde AWS S3
     @GetMapping("/{ticketId}/download")
     public ResponseEntity<byte[]> downloadTicketById(@PathVariable String ticketId) {
         byte[] pdfBytes = ticketService.downloadTicketFile(ticketId, null, null);
         return buildDownloadResponse(pdfBytes, ticketId + ".pdf");
     }
 
-    // 4. Descargar ticket por evento y usuario
+    // 4. Descargar ticket por evento y usuario desde AWS S3
     @GetMapping("/download")
     public ResponseEntity<byte[]> downloadTicketByParams(
             @RequestParam(required = false) String ticketId,
             @RequestParam(required = false) String eventId,
             @RequestParam(required = false) String userId) {
-        
+
         byte[] pdfBytes = ticketService.downloadTicketFile(ticketId, eventId, userId);
         String filename = (ticketId != null ? ticketId : (eventId + "_" + userId)) + ".pdf";
         return buildDownloadResponse(pdfBytes, filename);
     }
 
-    // 5. Modificar detalles del ticket (actualiza en S3 y EFS)
+    // 5. Modificar detalles del ticket (actualiza en BD, EFS y AWS S3)
     @PutMapping("/{ticketId}")
     public ResponseEntity<TicketResponseDTO> updateTicket(
             @PathVariable String ticketId,
@@ -75,17 +77,17 @@ public class TicketController {
         return ResponseEntity.ok(updated);
     }
 
-    // 6. Eliminar tickets especificos
+    // 6. Eliminar tickets especificos de S3, EFS y BD
     @DeleteMapping("/{ticketId}")
     public ResponseEntity<Map<String, Object>> deleteTicket(@PathVariable String ticketId) {
         ticketService.deleteTicket(ticketId);
         Map<String, Object> response = new HashMap<>();
         response.put("status", "SUCCESS");
-        response.put("message", "Ticket " + ticketId + " eliminado de S3, EFS y base de datos");
+        response.put("message", "Ticket " + ticketId + " eliminado de AWS S3, EFS y base de datos");
         return ResponseEntity.ok(response);
     }
 
-    // 7. Consultar historial con filtros
+    // 7. Consultar historial con filtros en BD
     @GetMapping("/history")
     public ResponseEntity<List<TicketResponseDTO>> getTicketHistory(
             @RequestParam(required = false) String eventId,
@@ -95,22 +97,27 @@ public class TicketController {
         return ResponseEntity.ok(history);
     }
 
-    // 8. Reportar estadisticas de ventas y reservas
+    // 8. Reportar estadisticas de ventas y reservas por evento
     @GetMapping("/statistics/{eventId}")
     public ResponseEntity<EventStatisticsDTO> getEventStatistics(@PathVariable String eventId) {
         EventStatisticsDTO stats = ticketService.getEventStatistics(eventId);
         return ResponseEntity.ok(stats);
     }
 
-    // 9. Estado y diagnostico para Postman
+    // 9. Estado, diagnostico y datos del usuario autenticado por JWT
     @GetMapping("/health")
-    public ResponseEntity<Map<String, Object>> healthCheck() {
+    public ResponseEntity<Map<String, Object>> healthCheck(@AuthenticationPrincipal Jwt jwt) {
         Map<String, Object> health = new HashMap<>();
         health.put("status", "UP");
         health.put("service", "ticket-service");
         health.put("efsDirectory", efsStorageService.getEfsDirectoryPath());
         health.put("s3Bucket", s3StorageService.getBucketName());
-        health.put("s3SimulatedMode", s3StorageService.isSimulatedMode());
+
+        if (jwt != null) {
+            health.put("authenticatedUser", jwt.getSubject());
+            health.put("issuer", jwt.getIssuer() != null ? jwt.getIssuer().toString() : "N/A");
+            health.put("claims", jwt.getClaims().keySet());
+        }
         return ResponseEntity.ok(health);
     }
 

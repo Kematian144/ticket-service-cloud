@@ -14,7 +14,6 @@ import java.time.format.DateTimeFormatter;
 @Service
 public class PdfTicketGeneratorService {
 
-    // Genera el documento PDF del ticket de forma sencilla
     public byte[] generateTicketPdf(Ticket ticket) throws DocumentException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document document = new Document(PageSize.A5.rotate(), 30, 30, 30, 30);
@@ -49,7 +48,7 @@ public class PdfTicketGeneratorService {
 
         document.add(table);
 
-        Paragraph footer = new Paragraph("\nTicket digital generado en AWS EFS y respaldado en AWS S3.", footerFont);
+        Paragraph footer = new Paragraph("\nTicket digital generado en AWS EFS, persistido en RDS y respaldado en AWS S3.", footerFont);
         footer.setAlignment(Element.ALIGN_CENTER);
         document.add(footer);
 
