@@ -1,4 +1,4 @@
-name: CI/CD Pipeline - Build, Test & Deploy to AWS EC2 with EFS
+name: CI/CD Pipeline - Semana 6 (Security + RDS + EFS + S3 + EC2)
 
 on:
   push:
@@ -60,7 +60,7 @@ jobs:
           push: true
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/my-app:latest
-            ${{ secrets.DOCKERHUB_USERNAME }}/ticket-service:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/ticket-service:s6-latest
 
   deploy-to-ec2:
     name: Continuous Deployment to AWS EC2 Instance
@@ -76,35 +76,32 @@ jobs:
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
-            echo "=== INICIANDO DESPLIEGUE EN AWS EC2 ==="
-            
-            # 1. Asegurar que el directorio de montaje de EFS exista
+            echo "=== INICIANDO DESPLIEGUE SEMANA 6 EN AWS EC2 ==="
             sudo mkdir -p /mnt/efs
-            
-            # 2. Descargar la imagen mas reciente desde Docker Hub
-            echo "Descargando la imagen mas reciente de Docker Hub..."
+
             docker pull ${{ secrets.DOCKERHUB_USERNAME }}/my-app:latest
-            
-            # 3. Detener y remover contenedor previo si existe
+
             if [ "$(docker ps -aq -f name=my-app)" ]; then
-              echo "Deteniendo contenedor anterior..."
               docker stop my-app || true
               docker rm my-app || true
             fi
-            
-            # 4. Ejecutar el nuevo contenedor con el volumen montado en EFS (/mnt/efs -> /app/efs)
-            echo "Iniciando nuevo contenedor con volumen EFS montado..."
+
             docker run -d \
               --name my-app \
               -v /mnt/efs:/app/efs \
               -p 8080:8080 \
               --restart unless-stopped \
+              -e DB_URL="${{ secrets.DB_URL }}" \
+              -e DB_USERNAME="${{ secrets.DB_USERNAME }}" \
+              -e DB_PASSWORD="${{ secrets.DB_PASSWORD }}" \
+              -e AZURE_JWK_SET_URI="${{ secrets.AZURE_JWK_SET_URI }}" \
+              -e AZURE_ISSUER_URI="${{ secrets.AZURE_ISSUER_URI }}" \
               -e AWS_REGION="${{ secrets.AWS_REGION }}" \
               -e AWS_S3_BUCKET="${{ secrets.AWS_S3_BUCKET }}" \
               -e AWS_ACCESS_KEY_ID="${{ secrets.AWS_ACCESS_KEY_ID }}" \
               -e AWS_SECRET_ACCESS_KEY="${{ secrets.AWS_SECRET_ACCESS_KEY }}" \
               -e AWS_SESSION_TOKEN="${{ secrets.AWS_SESSION_TOKEN }}" \
               ${{ secrets.DOCKERHUB_USERNAME }}/my-app:latest
-            
-            echo "=== DESPLIEGUE COMPLETADO CON EXITO ==="
+
+            echo "=== DESPLIEGUE COMPLETADO ==="
             docker ps | grep my-app
