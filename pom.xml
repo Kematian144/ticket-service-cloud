@@ -13,9 +13,9 @@
 
     <groupId>cl.duoc.cloud</groupId>
     <artifactId>ticket-service</artifactId>
-    <version>2.0.0</version>
+    <version>3.0.0</version>
     <name>ticket-service</name>
-    <description>Sistema de Gestion de Reservas con Tickets - Cloud Native (EFS + S3 + RDS + API Gateway + Azure AD)</description>
+    <description>Sistema de Gestion de Reservas con Tickets Cloud Native Semana 8</description>
 
     <properties>
         <java.version>21</java.version>
@@ -56,6 +56,17 @@
             <artifactId>mysql-connector-j</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <dependency>
+            <groupId>com.oracle.database.jdbc</groupId>
+            <artifactId>ojdbc11</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Mensajeria Asincrona con RabbitMQ -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
 
         <!-- Seguridad Spring Security + OAuth2 JWT (Azure AD / Entra ID) -->
         <dependency>
@@ -93,6 +104,11 @@
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.amqp</groupId>
+            <artifactId>spring-rabbit-test</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

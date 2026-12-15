@@ -1,0 +1,263 @@
+{
+  "info": {
+    "name": "Ticket Reservation System - Semana 8 (RabbitMQ + Azure AD B2C + Oracle + S3 + EC2)",
+    "description": "Coleccion Postman Semana 8 con validacion de 2 roles Azure AD B2C (ADMIN y DESCARGA), colas RabbitMQ, Oracle Cloud y S3.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "BASE_URL",
+      "value": "https://TU-API-GATEWAY-URL.execute-api.us-east-1.amazonaws.com",
+      "type": "string"
+    },
+    {
+      "key": "EC2_URL",
+      "value": "http://TU-IP-EC2:8080",
+      "type": "string"
+    },
+    {
+      "key": "TOKEN_ADMIN",
+      "value": "PEGAR_TOKEN_JWT_ROL_ADMIN",
+      "type": "string"
+    },
+    {
+      "key": "TOKEN_DESCARGA",
+      "value": "PEGAR_TOKEN_JWT_ROL_DESCARGA",
+      "type": "string"
+    },
+    {
+      "key": "TICKET_ID",
+      "value": "tkt-001",
+      "type": "string"
+    },
+    {
+      "key": "EVENT_ID",
+      "value": "evento123",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Seguridad - Sin Token (Debe responder 401)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{BASE_URL}}/api/tickets/health"
+      }
+    },
+    {
+      "name": "2. Seguridad - Health Check con Token ADMIN (200)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{TOKEN_ADMIN}}"
+          }
+        ],
+        "url": "{{BASE_URL}}/api/tickets/health"
+      }
+    },
+    {
+      "name": "3. Seguridad - Rol DESCARGA intentando generar ticket (Debe responder 403)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{TOKEN_DESCARGA}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventId\": \"evento123\",\n  \"eventName\": \"Concierto Cloud Native\",\n  \"userId\": \"usuarioX\",\n  \"userName\": \"Leonardo Meza\",\n  \"userEmail\": \"leonardo@duocuc.cl\",\n  \"seatNumber\": \"A-42\",\n  \"price\": 45000\n}"
+        },
+        "url": "{{BASE_URL}}/api/tickets/generate"
+      }
+    },
+    {
+      "name": "4. Tickets - Generar Ticket + Subir S3 + Enviar a Cola 1 (Rol ADMIN)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{TOKEN_ADMIN}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventId\": \"evento123\",\n  \"eventName\": \"Concierto Cloud Native\",\n  \"userId\": \"usuarioX\",\n  \"userName\": \"Leonardo Meza\",\n  \"userEmail\": \"leonardo@duocuc.cl\",\n  \"seatNumber\": \"A-42\",\n  \"price\": 45000\n}"
+        },
+        "url": "{{BASE_URL}}/api/tickets/generate"
+      }
+    },
+    {
+      "name": "5. Tickets - Descargar Ticket por ID desde S3 (Rol DESCARGA)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{TOKEN_DESCARGA}}"
+          }
+        ],
+        "url": "{{BASE_URL}}/api/tickets/{{TICKET_ID}}/download"
+      }
+    },
+    {
+      "name": "6. Tickets - Descargar Ticket por Evento y Usuario (Rol DESCARGA)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{TOKEN_DESCARGA}}"
+          }
+        ],
+        "url": "{{BASE_URL}}/api/tickets/download?eventId={{EVENT_ID}}&userId=usuarioX"
+      }
+    },
+    {
+      "name": "7. Tickets - Modificar Ticket en BD EFS S3 y Cola 1 (Rol ADMIN)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{TOKEN_ADMIN}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"seatNumber\": \"VIP-01\",\n  \"price\": 65000,\n  \"status\": \"CONFIRMED\"\n}"
+        },
+        "url": "{{BASE_URL}}/api/tickets/{{TICKET_ID}}"
+      }
+    },
+    {
+      "name": "8. Tickets - Subir o Resincronizar Ticket en S3 (Rol ADMIN)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{TOKEN_ADMIN}}"
+          }
+        ],
+        "url": "{{BASE_URL}}/api/tickets/{{TICKET_ID}}/upload-s3"
+      }
+    },
+    {
+      "name": "9. Tickets - Consultar Historial (Rol ADMIN)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{TOKEN_ADMIN}}"
+          }
+        ],
+        "url": "{{BASE_URL}}/api/tickets/history?eventId={{EVENT_ID}}"
+      }
+    },
+    {
+      "name": "10. Tickets - Estadisticas por Evento (Rol ADMIN)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{TOKEN_ADMIN}}"
+          }
+        ],
+        "url": "{{BASE_URL}}/api/tickets/statistics/{{EVENT_ID}}"
+      }
+    },
+    {
+      "name": "11. RabbitMQ - Ver Estado de Cola 1 y Cola 2 (Rol ADMIN)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{TOKEN_ADMIN}}"
+          }
+        ],
+        "url": "{{BASE_URL}}/api/tickets/queue/status"
+      }
+    },
+    {
+      "name": "12. RabbitMQ - Simular Error hacia Cola 2 (Rol ADMIN)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{TOKEN_ADMIN}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ticketId\": \"tkt-error-01\",\n  \"eventId\": \"evento123\",\n  \"errorMessage\": \"Error simulado para validar Cola 2\"\n}"
+        },
+        "url": "{{BASE_URL}}/api/tickets/queue/test-error"
+      }
+    },
+    {
+      "name": "13. RabbitMQ - Consumir Cola 1 y Guardar en Oracle Cloud (Rol ADMIN)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{TOKEN_ADMIN}}"
+          }
+        ],
+        "url": "{{BASE_URL}}/api/tickets/queue/consume"
+      }
+    },
+    {
+      "name": "14. Oracle Cloud - Ver Registros en Tabla tickets_procesados_cola (Rol ADMIN)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{TOKEN_ADMIN}}"
+          }
+        ],
+        "url": "{{BASE_URL}}/api/tickets/queue/records"
+      }
+    },
+    {
+      "name": "15. Tickets - Eliminar Ticket de S3 EFS y BD (Rol ADMIN)",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{TOKEN_ADMIN}}"
+          }
+        ],
+        "url": "{{BASE_URL}}/api/tickets/{{TICKET_ID}}"
+      }
+    }
+  ]
+}

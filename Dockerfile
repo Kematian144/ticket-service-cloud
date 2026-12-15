@@ -18,11 +18,12 @@ WORKDIR /app
 # Directorio /app/efs donde se monta el volumen real de Amazon EFS
 RUN mkdir -p /app/efs && chmod 777 /app/efs
 
-COPY --from=builder /workspace/target/ticket-service-2.0.0.jar app.jar
+COPY --from=builder /workspace/target/ticket-service-3.0.0.jar app.jar
 
 ENV PORT=8080 \
     EFS_PATH=/app/efs \
-    AWS_REGION=us-east-1
+    AWS_REGION=us-east-1 \
+    AWS_S3_BUCKET=duoc-tickets
 
 EXPOSE 8080
 
