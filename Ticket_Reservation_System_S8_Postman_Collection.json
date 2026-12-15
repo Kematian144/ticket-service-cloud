@@ -1,28 +1,43 @@
 {
   "info": {
-    "name": "Ticket Reservation System - Semana 8 (RabbitMQ + Azure AD B2C + Oracle + S3 + EC2)",
-    "description": "Coleccion Postman Semana 8 con validacion de 2 roles Azure AD B2C (ADMIN y DESCARGA), colas RabbitMQ, Oracle Cloud y S3.",
+    "name": "Ticket Reservation System - Semana 8 (Lista para Usar)",
+    "description": "Coleccion Postman Semana 8 con obtencion automatica de tokens Azure AD B2C (ADMIN y DESCARGA), pruebas de roles, RabbitMQ, RDS y S3.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "BASE_URL",
-      "value": "https://TU-API-GATEWAY-URL.execute-api.us-east-1.amazonaws.com",
+      "value": "http://54.237.197.29:8080",
       "type": "string"
     },
     {
-      "key": "EC2_URL",
-      "value": "http://TU-IP-EC2:8080",
+      "key": "CLIENT_ID_ADMIN",
+      "value": "b903b2bd-f138-45f3-9681-4b7ef81e8142",
+      "type": "string"
+    },
+    {
+      "key": "SECRET_ADMIN",
+      "value": "PEGAR_SECRET_ADMIN",
+      "type": "string"
+    },
+    {
+      "key": "CLIENT_ID_DESCARGA",
+      "value": "d785f22b-2b79-45b5-9ce6-6f3efc678872",
+      "type": "string"
+    },
+    {
+      "key": "SECRET_DESCARGA",
+      "value": "PEGAR_SECRET_DESCARGA",
       "type": "string"
     },
     {
       "key": "TOKEN_ADMIN",
-      "value": "PEGAR_TOKEN_JWT_ROL_ADMIN",
+      "value": "",
       "type": "string"
     },
     {
       "key": "TOKEN_DESCARGA",
-      "value": "PEGAR_TOKEN_JWT_ROL_DESCARGA",
+      "value": "",
       "type": "string"
     },
     {
@@ -38,6 +53,68 @@
   ],
   "item": [
     {
+      "name": "0A. Azure - Obtener TOKEN_ADMIN (automatico)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var json = pm.response.json();",
+              "if (json.access_token) {",
+              "    pm.collectionVariables.set('TOKEN_ADMIN', json.access_token);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "grant_type", "value": "client_credentials", "type": "text" },
+            { "key": "client_id", "value": "{{CLIENT_ID_ADMIN}}", "type": "text" },
+            { "key": "client_secret", "value": "{{SECRET_ADMIN}}", "type": "text" },
+            { "key": "scope", "value": "https://LCloud2026.onmicrosoft.com/4121b5d8-f515-421a-a5d8-188bb2d4aebf/.default", "type": "text" }
+          ]
+        },
+        "url": "https://login.microsoftonline.com/LCloud2026.onmicrosoft.com/oauth2/v2.0/token"
+      }
+    },
+    {
+      "name": "0B. Azure - Obtener TOKEN_DESCARGA (automatico)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var json = pm.response.json();",
+              "if (json.access_token) {",
+              "    pm.collectionVariables.set('TOKEN_DESCARGA', json.access_token);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "grant_type", "value": "client_credentials", "type": "text" },
+            { "key": "client_id", "value": "{{CLIENT_ID_DESCARGA}}", "type": "text" },
+            { "key": "client_secret", "value": "{{SECRET_DESCARGA}}", "type": "text" },
+            { "key": "scope", "value": "https://LCloud2026.onmicrosoft.com/4121b5d8-f515-421a-a5d8-188bb2d4aebf/.default", "type": "text" }
+          ]
+        },
+        "url": "https://login.microsoftonline.com/LCloud2026.onmicrosoft.com/oauth2/v2.0/token"
+      }
+    },
+    {
       "name": "1. Seguridad - Sin Token (Debe responder 401)",
       "request": {
         "method": "GET",
@@ -50,10 +127,7 @@
       "request": {
         "method": "GET",
         "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{TOKEN_ADMIN}}"
-          }
+          { "key": "Authorization", "value": "Bearer {{TOKEN_ADMIN}}" }
         ],
         "url": "{{BASE_URL}}/api/tickets/health"
       }
@@ -63,14 +137,8 @@
       "request": {
         "method": "POST",
         "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{TOKEN_DESCARGA}}"
-          },
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
+          { "key": "Authorization", "value": "Bearer {{TOKEN_DESCARGA}}" },
+          { "key": "Content-Type", "value": "application/json" }
         ],
         "body": {
           "mode": "raw",
@@ -81,17 +149,25 @@
     },
     {
       "name": "4. Tickets - Generar Ticket + Subir S3 + Enviar a Cola 1 (Rol ADMIN)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var json = pm.response.json();",
+              "if (json.ticketId) {",
+              "    pm.collectionVariables.set('TICKET_ID', json.ticketId);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
       "request": {
         "method": "POST",
         "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{TOKEN_ADMIN}}"
-          },
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
+          { "key": "Authorization", "value": "Bearer {{TOKEN_ADMIN}}" },
+          { "key": "Content-Type", "value": "application/json" }
         ],
         "body": {
           "mode": "raw",
@@ -105,10 +181,7 @@
       "request": {
         "method": "GET",
         "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{TOKEN_DESCARGA}}"
-          }
+          { "key": "Authorization", "value": "Bearer {{TOKEN_DESCARGA}}" }
         ],
         "url": "{{BASE_URL}}/api/tickets/{{TICKET_ID}}/download"
       }
@@ -118,10 +191,7 @@
       "request": {
         "method": "GET",
         "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{TOKEN_DESCARGA}}"
-          }
+          { "key": "Authorization", "value": "Bearer {{TOKEN_DESCARGA}}" }
         ],
         "url": "{{BASE_URL}}/api/tickets/download?eventId={{EVENT_ID}}&userId=usuarioX"
       }
@@ -131,14 +201,8 @@
       "request": {
         "method": "PUT",
         "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{TOKEN_ADMIN}}"
-          },
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
+          { "key": "Authorization", "value": "Bearer {{TOKEN_ADMIN}}" },
+          { "key": "Content-Type", "value": "application/json" }
         ],
         "body": {
           "mode": "raw",
@@ -152,10 +216,7 @@
       "request": {
         "method": "POST",
         "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{TOKEN_ADMIN}}"
-          }
+          { "key": "Authorization", "value": "Bearer {{TOKEN_ADMIN}}" }
         ],
         "url": "{{BASE_URL}}/api/tickets/{{TICKET_ID}}/upload-s3"
       }
@@ -165,10 +226,7 @@
       "request": {
         "method": "GET",
         "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{TOKEN_ADMIN}}"
-          }
+          { "key": "Authorization", "value": "Bearer {{TOKEN_ADMIN}}" }
         ],
         "url": "{{BASE_URL}}/api/tickets/history?eventId={{EVENT_ID}}"
       }
@@ -178,10 +236,7 @@
       "request": {
         "method": "GET",
         "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{TOKEN_ADMIN}}"
-          }
+          { "key": "Authorization", "value": "Bearer {{TOKEN_ADMIN}}" }
         ],
         "url": "{{BASE_URL}}/api/tickets/statistics/{{EVENT_ID}}"
       }
@@ -191,10 +246,7 @@
       "request": {
         "method": "GET",
         "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{TOKEN_ADMIN}}"
-          }
+          { "key": "Authorization", "value": "Bearer {{TOKEN_ADMIN}}" }
         ],
         "url": "{{BASE_URL}}/api/tickets/queue/status"
       }
@@ -204,14 +256,8 @@
       "request": {
         "method": "POST",
         "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{TOKEN_ADMIN}}"
-          },
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
+          { "key": "Authorization", "value": "Bearer {{TOKEN_ADMIN}}" },
+          { "key": "Content-Type", "value": "application/json" }
         ],
         "body": {
           "mode": "raw",
@@ -221,27 +267,21 @@
       }
     },
     {
-      "name": "13. RabbitMQ - Consumir Cola 1 y Guardar en Oracle Cloud (Rol ADMIN)",
+      "name": "13. RabbitMQ - Consumir Cola 1 y Guardar en Nueva Tabla (Rol ADMIN)",
       "request": {
         "method": "POST",
         "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{TOKEN_ADMIN}}"
-          }
+          { "key": "Authorization", "value": "Bearer {{TOKEN_ADMIN}}" }
         ],
         "url": "{{BASE_URL}}/api/tickets/queue/consume"
       }
     },
     {
-      "name": "14. Oracle Cloud - Ver Registros en Tabla tickets_procesados_cola (Rol ADMIN)",
+      "name": "14. BD - Ver Registros en Tabla tickets_procesados_cola (Rol ADMIN)",
       "request": {
         "method": "GET",
         "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{TOKEN_ADMIN}}"
-          }
+          { "key": "Authorization", "value": "Bearer {{TOKEN_ADMIN}}" }
         ],
         "url": "{{BASE_URL}}/api/tickets/queue/records"
       }
@@ -251,10 +291,7 @@
       "request": {
         "method": "DELETE",
         "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{TOKEN_ADMIN}}"
-          }
+          { "key": "Authorization", "value": "Bearer {{TOKEN_ADMIN}}" }
         ],
         "url": "{{BASE_URL}}/api/tickets/{{TICKET_ID}}"
       }

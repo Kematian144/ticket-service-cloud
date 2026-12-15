@@ -3,6 +3,7 @@ package cl.duoc.cloud.ticketservice.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -37,7 +38,9 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                // Todos los endpoints del backend requieren token JWT valido
+                .requestMatchers(HttpMethod.GET, "/api/tickets/*/download", "/api/tickets/download").hasRole("DESCARGA")
+                .requestMatchers(HttpMethod.GET, "/api/tickets/health").authenticated()
+                .requestMatchers("/api/tickets/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             )
             .oauth2ResourceServer(oauth2 -> oauth2
@@ -68,21 +71,28 @@ public class SecurityConfig {
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
             Set<GrantedAuthority> authorities = new HashSet<>(defaultConverter.convert(jwt));
 
-            // Extraer roles estandar de Azure AD / Entra ID
             List<String> roles = jwt.getClaimAsStringList("roles");
             if (roles != null) {
-                roles.forEach(r -> authorities.add(new SimpleGrantedAuthority("ROLE_" + r.toUpperCase())));
+                roles.forEach(r -> addRole(authorities, r));
             }
 
-            // Extraer custom claim de Azure AD B2C (extension_consultaRole)
-            String customRole = jwt.getClaimAsString("extension_consultaRole");
-            if (customRole != null && !customRole.isBlank()) {
-                authorities.add(new SimpleGrantedAuthority("ROLE_" + customRole.toUpperCase()));
-            }
+            addRole(authorities, jwt.getClaimAsString("role"));
+            addRole(authorities, jwt.getClaimAsString("extension_consultaRole"));
+            addRole(authorities, jwt.getClaimAsString("extension_role"));
 
             return (Collection<GrantedAuthority>) authorities;
         });
 
         return converter;
+    }
+
+    private void addRole(Set<GrantedAuthority> authorities, String roleName) {
+        if (roleName != null && !roleName.isBlank()) {
+            String normalized = roleName.trim().toUpperCase();
+            if (!normalized.startsWith("ROLE_")) {
+                normalized = "ROLE_" + normalized;
+            }
+            authorities.add(new SimpleGrantedAuthority(normalized));
+        }
     }
 }

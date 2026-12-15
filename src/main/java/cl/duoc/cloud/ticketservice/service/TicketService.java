@@ -23,15 +23,18 @@ public class TicketService {
     private final EfsStorageService efsStorageService;
     private final S3StorageService s3StorageService;
     private final PdfTicketGeneratorService pdfTicketGeneratorService;
+    private final TicketQueueProducer ticketQueueProducer;
 
     public TicketService(TicketRepository ticketRepository,
                          EfsStorageService efsStorageService,
                          S3StorageService s3StorageService,
-                         PdfTicketGeneratorService pdfTicketGeneratorService) {
+                         PdfTicketGeneratorService pdfTicketGeneratorService,
+                         TicketQueueProducer ticketQueueProducer) {
         this.ticketRepository = ticketRepository;
         this.efsStorageService = efsStorageService;
         this.s3StorageService = s3StorageService;
         this.pdfTicketGeneratorService = pdfTicketGeneratorService;
+        this.ticketQueueProducer = ticketQueueProducer;
     }
 
     // Genera el ticket, lo guarda en EFS, lo lee desde EFS y lo sube a AWS S3
@@ -70,15 +73,21 @@ public class TicketService {
             s3StorageService.uploadFile(s3Key, bytesFromEfs, "application/pdf");
             ticket.setS3Key(s3Key);
 
-            // 5. Guardar registro persistente en base de datos relacional (RDS)
+            // 5. Guardar registro persistente en base de datos
             Ticket saved = ticketRepository.save(ticket);
 
+            // 6. Enviar mensaje del ticket a Cola 1 en RabbitMQ
+            TicketQueueMessageDTO queueMsg = buildQueueMessage(saved, "GENERATE");
+            ticketQueueProducer.sendToMainQueue(queueMsg);
+
             TicketResponseDTO response = toResponseDTO(saved);
-            response.setMessage("Ticket generado en EFS, subido a AWS S3 y persistido en base de datos");
+            response.setMessage("Ticket generado en EFS, subido a AWS S3, persistido en BD y enviado a Cola 1");
             return response;
 
         } catch (Exception e) {
             log.error("Error al generar ticket: {}", e.getMessage());
+            TicketQueueMessageDTO errorMsg = buildQueueMessage(ticket, "GENERATE_ERROR");
+            ticketQueueProducer.sendToErrorQueue(errorMsg, e.getMessage());
             throw new RuntimeException("Error al procesar ticket: " + e.getMessage(), e);
         }
     }
@@ -158,11 +167,14 @@ public class TicketService {
 
             Ticket saved = ticketRepository.save(ticket);
 
+            ticketQueueProducer.sendToMainQueue(buildQueueMessage(saved, "UPDATE"));
+
             TicketResponseDTO response = toResponseDTO(saved);
-            response.setMessage("Ticket modificado en base de datos, EFS y AWS S3");
+            response.setMessage("Ticket modificado en BD, EFS, AWS S3 y enviado a Cola 1");
             return response;
 
         } catch (Exception e) {
+            ticketQueueProducer.sendToErrorQueue(buildQueueMessage(ticket, "UPDATE_ERROR"), e.getMessage());
             throw new RuntimeException("Error al actualizar ticket: " + e.getMessage(), e);
         }
     }
@@ -237,5 +249,24 @@ public class TicketService {
         dto.setCreatedAt(ticket.getCreatedAt());
         dto.setUpdatedAt(ticket.getUpdatedAt());
         return dto;
+    }
+
+    private TicketQueueMessageDTO buildQueueMessage(Ticket ticket, String operation) {
+        TicketQueueMessageDTO msg = new TicketQueueMessageDTO();
+        msg.setTicketId(ticket.getTicketId());
+        msg.setEventId(ticket.getEventId());
+        msg.setEventName(ticket.getEventName());
+        msg.setUserId(ticket.getUserId());
+        msg.setUserName(ticket.getUserName());
+        msg.setUserEmail(ticket.getUserEmail());
+        msg.setSeatNumber(ticket.getSeatNumber());
+        msg.setPrice(ticket.getPrice());
+        msg.setStatus(ticket.getStatus());
+        msg.setEfsPath(ticket.getEfsPath());
+        msg.setS3Key(ticket.getS3Key());
+        msg.setS3Bucket(s3StorageService.getBucketName());
+        msg.setOperation(operation);
+        msg.setCreatedAt(ticket.getCreatedAt() != null ? ticket.getCreatedAt() : LocalDateTime.now());
+        return msg;
     }
 }

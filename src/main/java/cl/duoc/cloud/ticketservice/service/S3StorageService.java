@@ -16,7 +16,7 @@ public class S3StorageService {
 
     private final S3Client s3Client;
 
-    @Value("${aws.s3.bucket-name:duoc-cloud-tickets-bucket}")
+    @Value("${aws.s3.bucket-name:duoc-tickets}")
     private String bucketName;
 
     public S3StorageService(S3Client s3Client) {

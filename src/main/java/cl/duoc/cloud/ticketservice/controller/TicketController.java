@@ -1,9 +1,12 @@
 package cl.duoc.cloud.ticketservice.controller;
 
 import cl.duoc.cloud.ticketservice.dto.*;
+import cl.duoc.cloud.ticketservice.model.TicketQueueRecord;
 import cl.duoc.cloud.ticketservice.model.TicketStatus;
 import cl.duoc.cloud.ticketservice.service.EfsStorageService;
 import cl.duoc.cloud.ticketservice.service.S3StorageService;
+import cl.duoc.cloud.ticketservice.service.TicketQueueConsumer;
+import cl.duoc.cloud.ticketservice.service.TicketQueueProducer;
 import cl.duoc.cloud.ticketservice.service.TicketService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -26,13 +29,19 @@ public class TicketController {
     private final TicketService ticketService;
     private final EfsStorageService efsStorageService;
     private final S3StorageService s3StorageService;
+    private final TicketQueueConsumer ticketQueueConsumer;
+    private final TicketQueueProducer ticketQueueProducer;
 
     public TicketController(TicketService ticketService,
                             EfsStorageService efsStorageService,
-                            S3StorageService s3StorageService) {
+                            S3StorageService s3StorageService,
+                            TicketQueueConsumer ticketQueueConsumer,
+                            TicketQueueProducer ticketQueueProducer) {
         this.ticketService = ticketService;
         this.efsStorageService = efsStorageService;
         this.s3StorageService = s3StorageService;
+        this.ticketQueueConsumer = ticketQueueConsumer;
+        this.ticketQueueProducer = ticketQueueProducer;
     }
 
     // 1. Generar tickets: guarda en EFS, lee desde EFS, sube a S3 y persiste en BD
@@ -104,7 +113,41 @@ public class TicketController {
         return ResponseEntity.ok(stats);
     }
 
-    // 9. Estado, diagnostico y datos del usuario autenticado por JWT
+    // 9. Consumir mensajes pendientes de Cola 1 y guardarlos en nueva tabla Oracle Cloud
+    @PostMapping("/queue/consume")
+    public ResponseEntity<Map<String, Object>> consumeQueueAndSaveToOracle() {
+        return ResponseEntity.ok(ticketQueueConsumer.consumeMainQueueAndSave());
+    }
+
+    // 10. Consultar estado de Cola 1, Cola 2 y registros guardados en Oracle Cloud
+    @GetMapping("/queue/status")
+    public ResponseEntity<Map<String, Object>> getQueueStatus() {
+        return ResponseEntity.ok(ticketQueueConsumer.getQueueStatus());
+    }
+
+    // 11. Listar registros procesados en la nueva tabla tickets_procesados_cola
+    @GetMapping("/queue/records")
+    public ResponseEntity<List<TicketQueueRecord>> getProcessedQueueRecords() {
+        return ResponseEntity.ok(ticketQueueConsumer.getProcessedRecords());
+    }
+
+    // 12. Enviar mensaje de prueba fallido hacia Cola 2 de errores
+    @PostMapping("/queue/test-error")
+    public ResponseEntity<Map<String, Object>> sendTestErrorToQueue2(@RequestBody(required = false) TicketQueueMessageDTO payload) {
+        TicketQueueMessageDTO msg = payload != null ? payload : new TicketQueueMessageDTO();
+        if (msg.getTicketId() == null) {
+            msg.setTicketId("tkt-error-test");
+        }
+        String reason = msg.getErrorMessage() != null ? msg.getErrorMessage() : "Fallo simulado en procesamiento de ticket";
+        ticketQueueProducer.sendToErrorQueue(msg, reason);
+        Map<String, Object> response = new HashMap<>();
+        response.put("status", "ERROR_ROUTED_TO_QUEUE_2");
+        response.put("ticketId", msg.getTicketId());
+        response.put("errorReason", reason);
+        return ResponseEntity.ok(response);
+    }
+
+    // 13. Estado, diagnostico y datos del usuario autenticado por JWT
     @GetMapping("/health")
     public ResponseEntity<Map<String, Object>> healthCheck(@AuthenticationPrincipal Jwt jwt) {
         Map<String, Object> health = new HashMap<>();
