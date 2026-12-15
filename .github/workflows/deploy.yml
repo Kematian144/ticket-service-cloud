@@ -1,4 +1,4 @@
-name: CI/CD Pipeline - Semana 6 (Security + RDS + EFS + S3 + EC2)
+name: CI/CD Pipeline - Semana 8 (RabbitMQ + Azure AD B2C + Oracle + S3 + EC2)
 
 on:
   push:
@@ -76,8 +76,23 @@ jobs:
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
-            echo "=== INICIANDO DESPLIEGUE SEMANA 6 EN AWS EC2 ==="
+            echo "=== INICIANDO DESPLIEGUE SEMANA 8 EN AWS EC2 ==="
             sudo mkdir -p /mnt/efs
+
+            if ! docker network inspect tickets-net >/dev/null 2>&1; then
+              docker network create tickets-net
+            fi
+
+            if [ ! "$(docker ps -q -f name=rabbitmq-tickets)" ]; then
+              docker rm -f rabbitmq-tickets || true
+              docker run -d \
+                --name rabbitmq-tickets \
+                --network tickets-net \
+                -p 5672:5672 \
+                -p 15672:15672 \
+                --restart unless-stopped \
+                rabbitmq:3-management
+            fi
 
             docker pull ${{ secrets.DOCKERHUB_USERNAME }}/my-app:latest
 
@@ -88,12 +103,17 @@ jobs:
 
             docker run -d \
               --name my-app \
+              --network tickets-net \
               -v /mnt/efs:/app/efs \
               -p 8080:8080 \
               --restart unless-stopped \
+              -e RABBITMQ_HOST="rabbitmq-tickets" \
+              -e RABBITMQ_PORT="5672" \
               -e DB_URL="${{ secrets.DB_URL }}" \
               -e DB_USERNAME="${{ secrets.DB_USERNAME }}" \
               -e DB_PASSWORD="${{ secrets.DB_PASSWORD }}" \
+              -e DB_DRIVER="${{ secrets.DB_DRIVER }}" \
+              -e DB_DIALECT="${{ secrets.DB_DIALECT }}" \
               -e AZURE_JWK_SET_URI="${{ secrets.AZURE_JWK_SET_URI }}" \
               -e AZURE_ISSUER_URI="${{ secrets.AZURE_ISSUER_URI }}" \
               -e AWS_REGION="${{ secrets.AWS_REGION }}" \
